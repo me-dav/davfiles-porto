@@ -79,14 +79,14 @@
     </div>
 
     {{-- Kartu --}}
-    <div class="grid items-start gap-5 lg:grid-cols-[minmax(0,340px)_1fr]">
+    <div class="grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,340px)_minmax(0,1fr)]">
         <x-erp.card>
             <p class="text-sm font-medium text-slate-800">Kategori</p>
             <div wire:ignore class="mt-3 h-64 sm:h-72"><canvas x-ref="donut"></canvas></div>
             
         </x-erp.card>
 
-        <div class="grid sm:gap-5">
+        <div class="grid min-w-0 grid-cols-1 sm:gap-5">
                 <livewire:finance.budget-strip />
         </div>
     </div>
