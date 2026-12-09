@@ -36,6 +36,11 @@ class Budget extends Model
         return $this->hasMany(BudgetAmount::class);
     }
 
+    public function items()
+    {
+        return $this->hasMany(BudgetItem::class)->orderBy('sort_order')->orderBy('id');
+    }
+
     public function isRecurring(): bool
     {
         return $this->period_type !== 'custom';

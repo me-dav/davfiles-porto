@@ -27,6 +27,11 @@
                     </div>
                 </div>
 
+                @unless($b->isRecurring())
+                    <livewire:finance.budget-plan :budget-id="$b->id" :key="'plan-' . $b->id" />
+                    <h4 class="mt-5 text-sm font-semibold text-slate-900">Transaksi</h4>
+                @endunless
+
                 <div class="mt-3 max-h-[50vh] overflow-y-auto">
                     @include('livewire.finance.partials.budget-transactions', ['txs' => $txs])
                 </div>

@@ -44,6 +44,10 @@
                                 <button wire:click="toggleHistory({{ $b->id }})" class="font-medium text-violet-700 hover:underline">
                                     {{ $openId === $b->id ? 'Tutup riwayat' : 'Riwayat' }}
                                 </button>
+                                @unless($b->isRecurring())
+                                    <button wire:click="$dispatch('open-budget-detail', { id: {{ $b->id }} })"
+                                        class="font-medium text-violet-700 hover:underline">Rencana</button>
+                                @endunless
                                 <button wire:click="$dispatch('open-budget-form', { id: {{ $b->id }} })"
                                     class="text-slate-500 hover:text-slate-900">Ubah</button>
                                 <button wire:click="archive({{ $b->id }})"
@@ -86,5 +90,6 @@
         </div>
     @endif
 
+    <livewire:finance.budget-detail />
     <livewire:finance.budget-form />
 </div>

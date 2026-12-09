@@ -16,6 +16,17 @@
 
     <p class="mt-2 truncate text-xs text-slate-500">{{ $b->categoryLabel() }} · {{ $b->accountLabel() }}</p>
 
+    @if($plan = $s['plan'] ?? null)
+        <div class="mt-3 flex items-center justify-between gap-2 rounded-lg bg-slate-50 px-2.5 py-1.5 text-[11px]">
+            <span class="shrink-0 text-slate-600"><b class="tabular-nums">{{ $plan['paid_count'] }}/{{ $plan['count'] }}</b> item terbayar</span>
+            @if($plan['unallocated'] < 0)
+                <span class="truncate font-medium text-rose-600">Alokasi lewat {{ $rp($plan['unallocated']) }}</span>
+            @else
+                <span class="truncate tabular-nums text-slate-500">Dialokasikan {{ $rp($plan['planned']) }}</span>
+            @endif
+        </div>
+    @endif
+
     <div class="mt-4 flex items-end justify-between gap-2">
         <p class="truncate text-xl font-bold tabular-nums text-slate-900">{{ $rp($s['spent']) }}</p>
         <p class="shrink-0 text-xs tabular-nums text-slate-400">dari {{ $rp($s['amount']) }}</p>

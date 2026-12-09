@@ -51,7 +51,7 @@ class BudgetDetail extends Component
     public function render()
     {
         $b = $this->show && $this->budgetId
-            ? Budget::with(['categories', 'accounts', 'amounts'])->find($this->budgetId)
+            ? Budget::with(['categories', 'accounts', 'amounts', 'items.transaction'])->find($this->budgetId)
             : null;
 
         if ($this->show && !$b) {

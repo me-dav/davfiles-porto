@@ -44,6 +44,36 @@ class BudgetServiceTest extends TestCase
         $this->assertSame('#ef4444', BudgetService::color(120));
     }
 
+    public function test_plan_summary_counts_paid_items_and_allocation(): void
+    {
+        // trip 1jt: hotel 200k dibayar 180k, transport 300k dibayar 330k, makan 200k belum
+        $p = BudgetService::planSummary([
+            ['planned' => 200_000, 'actual' => 180_000],
+            ['planned' => 300_000, 'actual' => 330_000],
+            ['planned' => 200_000, 'actual' => null],
+        ], 1_000_000);
+
+        $this->assertSame(3, $p['count']);
+        $this->assertSame(2, $p['paid_count']);
+        $this->assertSame(700_000, $p['planned']);
+        $this->assertSame(510_000, $p['actual']);
+        $this->assertSame(-10_000, $p['diff']);         // 500k direncanakan, 510k dibayar
+        $this->assertSame(200_000, $p['pending']);
+        $this->assertSame(300_000, $p['unallocated']);
+    }
+
+    public function test_plan_summary_flags_over_allocation(): void
+    {
+        $p = BudgetService::planSummary([
+            ['planned' => 700_000, 'actual' => null],
+            ['planned' => 400_000, 'actual' => null],
+        ], 1_000_000);
+
+        $this->assertSame(0, $p['paid_count']);
+        $this->assertSame(0, $p['diff']);
+        $this->assertSame(-100_000, $p['unallocated']);
+    }
+
     public function test_labels(): void
     {
         $this->assertSame('Aman', BudgetService::label(20));

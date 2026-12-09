@@ -21,7 +21,7 @@ class BudgetStrip extends Component
     public function render()
     {
         // independen dari filter tanggal dashboard: tiap budget memakai periodenya sendiri
-        $items = Budget::with(['categories', 'accounts', 'amounts'])
+        $items = Budget::with(['categories', 'accounts', 'amounts', 'items.transaction'])
             ->where('is_archived', false)->get()
             ->map(fn($b) => ['b' => $b, 's' => BudgetService::status($b)])
             ->filter(fn($i) => $i['s']['state'] === 'active')

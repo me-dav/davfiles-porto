@@ -78,7 +78,7 @@ class BudgetManager extends Component
 
     public function render()
     {
-        $all = Budget::with(['categories', 'accounts', 'amounts'])->orderBy('name')->get();
+        $all = Budget::with(['categories', 'accounts', 'amounts', 'items.transaction'])->orderBy('name')->get();
 
         $live = $all->where('is_archived', false)
             ->map(fn($b) => ['b' => $b, 's' => BudgetService::status($b)])->values();

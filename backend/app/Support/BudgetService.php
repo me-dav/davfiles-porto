@@ -87,21 +87,45 @@ class BudgetService
         return (int) ($hit->amount ?? 0);
     }
 
-    public static function spendQuery(bool $allCat, array $catIds, bool $allAcc, array $accIds, Carbon $from, Carbon $to): Builder
+    /**
+     * Pengeluaran yang cocok dengan filter budget. $linkedIds = transaksi dari item rencana:
+     * selalu ikut dihitung walau tanggal, kategori, atau akunnya di luar filter (mis. hotel dipesan jauh hari).
+     */
+    public static function spendQuery(bool $allCat, array $catIds, bool $allAcc, array $accIds, Carbon $from, Carbon $to, array $linkedIds = []): Builder
     {
+        $match = function ($q) use ($allCat, $catIds, $allAcc, $accIds, $from, $to) {
+            $q->whereBetween('transactions.transacted_at', [$from->toDateString(), $to->toDateString()]);
+
+            if (!$allCat) {
+                $q->whereIn('transactions.category_id', $catIds);
+            }
+            if (!$allAcc) {
+                $q->whereIn('transactions.account_id', $accIds);
+            }
+        };
+
         $q = Transaction::query()
             ->where('transactions.type', 'expense')
-            ->where('transactions.source', '<>', 'sync')   // koreksi saldo tidak ikut dihitung
-            ->whereBetween('transactions.transacted_at', [$from->toDateString(), $to->toDateString()]);
+            ->where('transactions.source', '<>', 'sync');   // koreksi saldo tidak ikut dihitung
 
-        if (!$allCat) {
-            $q->whereIn('transactions.category_id', $catIds);
-        }
-        if (!$allAcc) {
-            $q->whereIn('transactions.account_id', $accIds);
+        if ($linkedIds) {
+            $q->where(fn($w) => $w->where($match)->orWhereIn('transactions.id', $linkedIds));
+        } else {
+            $match($q);
         }
 
         return $q;
+    }
+
+    /** id transaksi yang terhubung ke item rencana (hanya budget custom). */
+    public static function linkedIds(Budget $b): array
+    {
+        if ($b->isRecurring()) {
+            return [];
+        }
+        $b->loadMissing('items');
+
+        return $b->items->pluck('transaction_id')->filter()->values()->all();
     }
 
     private static function forBudget(Budget $b, Carbon $from, Carbon $to): Builder
@@ -115,7 +139,58 @@ class BudgetService
             $b->accounts->modelKeys(),
             $from,
             $to,
+            self::linkedIds($b),
         );
+    }
+
+    /* ───────────── Rencana pengeluaran (item budget custom) ───────────── */
+
+    /** Ringkasan item rencana; null kalau budget berulang atau belum punya item. */
+    public static function plan(Budget $b, int $amount): ?array
+    {
+        if ($b->isRecurring()) {
+            return null;
+        }
+        $b->loadMissing('items.transaction');
+
+        if ($b->items->isEmpty()) {
+            return null;
+        }
+
+        $rows = $b->items->map(fn($i) => [
+            'planned' => $i->planned_amount,
+            'actual' => $i->transaction?->amount,   // null = belum dibayar
+        ])->all();
+
+        return self::planSummary($rows, $amount);
+    }
+
+    /** @param array<int, array{planned:int, actual:?int}> $rows */
+    public static function planSummary(array $rows, int $amount): array
+    {
+        $planned = 0;
+        $paidCount = 0;
+        $paidPlanned = 0;
+        $actual = 0;
+
+        foreach ($rows as $r) {
+            $planned += $r['planned'];
+            if ($r['actual'] !== null) {
+                $paidCount++;
+                $paidPlanned += $r['planned'];
+                $actual += $r['actual'];
+            }
+        }
+
+        return [
+            'count' => count($rows),
+            'paid_count' => $paidCount,
+            'planned' => $planned,
+            'actual' => $actual,
+            'diff' => $paidPlanned - $actual,     // item yang sudah dibayar: positif = hemat, negatif = lebih
+            'pending' => $planned - $paidPlanned,  // rencana yang belum dibayar
+            'unallocated' => $amount - $planned,   // negatif = alokasi melebihi total budget
+        ];
     }
 
     public static function spent(Budget $b, Carbon $from, Carbon $to): int
@@ -196,6 +271,7 @@ class BudgetService
             },
             'days_left' => $daysLeft,
             'per_day' => ($state === 'active' && $remaining > 0 && $daysLeft > 0) ? intdiv($remaining, $daysLeft) : null,
+            'plan' => self::plan($b, $amount),
         ];
     }
 
@@ -230,11 +306,17 @@ class BudgetService
         $sums = array_fill(0, count($periods), 0);
         foreach ($rows as $r) {
             $d = substr((string) $r->d, 0, 10);
+            $hit = false;
             foreach ($periods as $i => $p) {
                 if ($d >= $p['start']->toDateString() && $d <= $p['end']->toDateString()) {
                     $sums[$i] += (int) $r->total;
+                    $hit = true;
                     break;
                 }
+            }
+            // budget custom: transaksi item yang dibayar di luar rentang tetap masuk periodenya
+            if (!$hit && !$b->isRecurring()) {
+                $sums[0] += (int) $r->total;
             }
         }
 
