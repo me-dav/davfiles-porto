@@ -28,11 +28,14 @@ class AccountBalance
         ])->all();
     }
 
-    public static function for(Account $a): int
+    /** $before (Y-m-d): hanya hitung mutasi sebelum tanggal itu, yaitu saldo awal hari tersebut. */
+    public static function for(Account $a, ?string $before = null): int
     {
-        $net = Transaction::where('account_id', $a->id)->selectRaw(self::NET)->value('net');
-        $in = Transfer::where('to_account_id', $a->id)->sum('amount');
-        $out = Transfer::where('from_account_id', $a->id)->sum('amount');
+        $until = fn($q) => $q->where('transacted_at', '<', $before);
+
+        $net = Transaction::where('account_id', $a->id)->when($before, $until)->selectRaw(self::NET)->value('net');
+        $in = Transfer::where('to_account_id', $a->id)->when($before, $until)->sum('amount');
+        $out = Transfer::where('from_account_id', $a->id)->when($before, $until)->sum('amount');
 
         return (int) $a->opening_balance + (int) $net + (int) $in - (int) $out;
     }

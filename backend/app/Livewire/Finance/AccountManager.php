@@ -10,6 +10,8 @@ use Illuminate\Validation\Rule;
 use Livewire\Component;
 use App\Actions\Finance\SyncAccountBalance;
 use App\Support\AccountBalance;
+use App\Support\DailyBalance;
+use Carbon\Carbon;
 
 class AccountManager extends Component
 {
@@ -19,6 +21,8 @@ class AccountManager extends Component
     public string $opening = '0';
     public ?int $syncId = null;
     public string $syncAmount = '';
+    public ?int $historyId = null;
+    public string $historyMonth = '';   // Y-m
 
     public function edit(int $id): void
     {
@@ -82,6 +86,46 @@ class AccountManager extends Component
     {
         $this->reset('syncId', 'syncAmount');
         $this->resetValidation();
+    }
+
+    public function openHistory(int $id): void
+    {
+        $this->historyId = Account::findOrFail($id)->id;
+        $this->historyMonth = today()->format('Y-m');
+    }
+
+    public function closeHistory(): void
+    {
+        $this->reset('historyId', 'historyMonth');
+    }
+
+    public function shiftHistory(int $by): void
+    {
+        $this->historyMonth = $this->historyStart()->addMonths($by <=> 0)->format('Y-m');
+    }
+
+    /** Awal bulan terpilih. Nilai tidak valid atau bulan depan jatuh ke bulan ini. */
+    private function historyStart(): Carbon
+    {
+        $current = today()->startOfMonth();
+        if (!preg_match('/^\d{4}-(0[1-9]|1[0-2])$/', $this->historyMonth)) {
+            return $current;
+        }
+
+        return Carbon::parse($this->historyMonth . '-01')->startOfDay()->min($current);
+    }
+
+    private function history(Account $a): array
+    {
+        $start = $this->historyStart();
+        $end = $start->copy()->endOfMonth()->startOfDay()->min(today());
+
+        return [
+            'account' => $a,
+            'month' => $start->translatedFormat('F Y'),
+            'isCurrent' => $start->isSameMonth(today()),
+            'days' => array_reverse(DailyBalance::for($a, $start, $end)),
+        ];
     }
 
     private function parseMoney(string $v): ?int
@@ -165,7 +209,10 @@ class AccountManager extends Component
             ? ['actual' => $actual, 'diff' => $actual - $balances[$syncAccount->id]]
             : null;
 
-        return view('livewire.finance.account-manager', compact('accounts', 'balances', 'syncAccount', 'preview'));
+        $historyAccount = $this->historyId ? $accounts->firstWhere('id', $this->historyId) : null;
+        $history = $historyAccount ? $this->history($historyAccount) : null;
+
+        return view('livewire.finance.account-manager', compact('accounts', 'balances', 'syncAccount', 'preview', 'history'));
     }
 
     public function delete(int $id): void

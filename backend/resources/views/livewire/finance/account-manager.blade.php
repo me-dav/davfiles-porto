@@ -65,6 +65,8 @@
                             {{ number_format(abs($bal), 0, ',', '.') }}
                         </td>
                         <td class="space-x-3 px-4 py-3 text-right text-xs">
+                            <button wire:click="openHistory({{ $a->id }})" class="text-violet-700 hover:underline">Riwayat
+                                saldo harian</button>
                             @if($a->is_active)
                                 <button wire:click="openSync({{ $a->id }})" class="text-violet-700 hover:underline">Sync
                                     saldo</button>
@@ -88,6 +90,49 @@
             </tbody>
         </x-erp.table>
     </x-erp.card>
+    @if($history)
+        @php $rp = fn($n) => ($n < 0 ? '−' : '') . 'Rp ' . number_format(abs($n), 0, ',', '.'); @endphp
+        <div class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" wire:key="history-modal"
+            wire:click.self="closeHistory" wire:keydown.escape.window="closeHistory">
+            <div role="dialog" aria-modal="true" aria-labelledby="history-title"
+                class="flex max-h-[85vh] w-full max-w-lg flex-col rounded-2xl bg-white p-4 shadow-xl sm:p-6">
+                <h3 id="history-title" class="text-base font-semibold text-slate-900">Riwayat saldo harian ·
+                    {{ $history['account']->name }}</h3>
+                <div class="mt-3 flex items-center justify-between rounded-lg bg-slate-50 px-2 py-1 text-sm">
+                    <button type="button" wire:click="shiftHistory(-1)" aria-label="Bulan sebelumnya"
+                        class="px-3 py-1.5 text-slate-500 hover:text-violet-700">‹</button>
+                    <span class="font-medium text-slate-700">{{ $history['month'] }}</span>
+                    <button type="button" wire:click="shiftHistory(1)" aria-label="Bulan berikutnya"
+                        @disabled($history['isCurrent'])
+                        class="px-3 py-1.5 text-slate-500 hover:text-violet-700 disabled:opacity-50">›</button>
+                </div>
+
+                <ul class="mt-3 min-h-0 flex-1 divide-y divide-slate-100 overflow-y-auto overscroll-contain text-sm">
+                    @foreach($history['days'] as $d)
+                        @php $diff = $d['close'] - $d['open']; @endphp
+                        <li wire:key="day-{{ $d['date'] }}" class="px-2 py-2.5">
+                            <div class="flex justify-between gap-3 text-xs">
+                                <span class="text-slate-500">{{ \Carbon\Carbon::parse($d['date'])->translatedFormat('D, d M') }}
+                                    @if($d['date'] === today()->toDateString()) · hari ini @endif</span>
+                                <span
+                                    class="font-medium tabular-nums {{ $diff > 0 ? 'text-emerald-600' : ($diff < 0 ? 'text-rose-600' : 'text-slate-400') }}">{{ $diff ? ($diff > 0 ? '+' : '') . $rp($diff) : 'tetap' }}</span>
+                            </div>
+                            <p class="mt-0.5 tabular-nums">
+                                <span class="text-slate-500">{{ $rp($d['open']) }}</span>
+                                <span class="text-slate-400">→</span>
+                                <span class="font-medium {{ $d['close'] < 0 ? 'text-rose-600' : 'text-slate-900' }}">{{ $rp($d['close']) }}</span>
+                            </p>
+                        </li>
+                    @endforeach
+                </ul>
+
+                <div class="flex justify-end pt-4">
+                    <button type="button" wire:click="closeHistory"
+                        class="text-sm text-slate-500 hover:text-slate-800">Tutup</button>
+                </div>
+            </div>
+        </div>
+    @endif
     @if($syncAccount)
         <div class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" wire:key="sync-modal">
             <div class="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl">
